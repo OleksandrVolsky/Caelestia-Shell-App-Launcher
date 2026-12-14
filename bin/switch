@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+mkdir -p "$base/state"
+case "${1:-}" in
+  on) touch "$base/state/enabled" ;;
+  off) rm -f "$base/state/enabled" ;;
+  *) printf 'Usage: %s on|off\n' "$0"; exit 2 ;;
+esac
+if hyprctl reload; then
+    printf 'Launcher mode: %s\n' "$1"
+else
+    printf 'Settings saved. Run hyprctl reload in a Hyprland terminal or sign in again.\n' >&2
+fi

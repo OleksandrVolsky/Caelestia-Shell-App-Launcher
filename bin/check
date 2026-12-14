@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+export PYTHONDONTWRITEBYTECODE=1
+sh -n install.sh
+sh -n bin/switch
+sh -n bin/enable.sh
+sh -n bin/disable.sh
+sh -n bin/check
+sh -n bin/package
+luac -p config/bindings.lua
+/usr/bin/python -c 'from pathlib import Path; p=Path("bin/restart-and-check"); compile(p.read_bytes(), str(p), "exec")'
+/usr/bin/python main.py --check
+/usr/bin/python -m unittest discover -s tests

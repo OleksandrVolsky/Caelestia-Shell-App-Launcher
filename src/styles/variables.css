@@ -1,0 +1,73 @@
+/* Caelestia · Dark Glass. All dimensions use logical pixels. */
+:root {
+    --font-family: "Rubik", sans-serif;
+    --window-bg: rgba(24, 29, 29, 0.88);
+    --text-color: #e0e9e7;
+    --muted-color: #b3c1be;
+    --placeholder-color: #9daea9;
+    --accent: #9bd0cc;
+    --on-accent: #103e3b;
+    --accent-container: #294d49;
+    --on-accent-container: #c1e9e4;
+    --outline-color: rgba(186, 215, 209, 0.16);
+    --control-bg: rgba(32, 44, 42, 0.94);
+    --tile-hover-bg: rgba(155, 208, 204, 0.12);
+    --tile-focus-bg: rgba(155, 208, 204, 0.08);
+    --tile-active-bg: rgba(155, 208, 204, 0.16);
+    --folder-bg: rgba(155, 208, 204, 0.055);
+    --popover-bg: #202b29;
+    --error-color: #ffaaa4;
+    --panel-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+    --focus-width: 2px;
+    --motion-duration: 120ms;
+
+    --window-radius: 24px;
+    --control-radius: 20px;
+    --entry-radius: 16px;
+    --tile-radius: 18px;
+    --folder-radius: 16px;
+    --button-radius: 12px;
+    --control-padding-x: 14px;
+    --control-padding-y: 8px;
+    --control-content-height: 24px;
+    --entry-padding: 12px;
+    --search-text-offset-y: 1px;
+    --tile-padding: 4px;
+    --folder-padding: 8px;
+    --label-padding-y: 1px;
+    --label-padding-x: 4px;
+    --label-offset-y: 1px;
+    --body-font-size: 14px;
+    --heading-font-size: 24px;
+    --caption-font-size: 12px;
+    --folder-count-font-size: 12px;
+    --text-line-height: 1.35;
+    --scrollbar-width: 5px;
+    --scrollbar-track-width: 2px;
+    --scrollbar-track-color: rgba(186, 215, 209, 0.28);
+
+    /* Use integer px values and unitless column, character and line counts. */
+    --window-width: 1000px;
+    --window-height: 680px;
+    --root-spacing: 16px;
+    --outer-margin: 24px;
+    --toolbar-spacing: 10px;
+    --grid-spacing: 12px;
+    --grid-row-spacing: 36px;
+    --grid-columns: 4;
+    --tile-spacing: 10px;
+    --app-icon-size: 64px;
+    --icon-container-size: 64px;
+    --preview-spacing: 4px;
+    --preview-icon-size: 22px;
+    --label-width-chars: 20;
+    --label-lines: 2;
+    --label-height: 40px;
+    --tile-width: 128px;
+    --tile-height: 124px;
+    --context-spacing: 4px;
+    --context-min-width: 240px;
+    --dialog-width: 360px;
+    --dialog-spacing: 12px;
+    --dialog-margin: 20px;
+}

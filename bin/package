@@ -1,0 +1,24 @@
+#!/bin/sh
+# Build and test only the files intended for distribution.
+set -eu
+cd "$(dirname "$0")/.."
+name=Caelestia-Shell-App-Launcher
+mkdir -p dist
+stage=$(mktemp -d dist/.package.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+archive=$name.tar.gz
+export LC_ALL=C.UTF-8
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+    --transform="s,^,$name/," -czf "$stage/$archive" \
+    --verbatim-files-from --files-from=config/release-files.txt
+
+(
+    cd "$stage"
+    tar -xzf "$archive"
+    mkdir home
+    HOME="$PWD/home" "./$name/bin/check"
+    sha256sum "$archive" > "$archive.sha256"
+    sha256sum -c "$archive.sha256"
+)
+mv "$stage/$archive" "$stage/$archive.sha256" dist/
+printf 'Built dist/%s\n' "$archive"

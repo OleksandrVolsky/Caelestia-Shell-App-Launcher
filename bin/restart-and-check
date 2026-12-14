@@ -1,0 +1,111 @@
+#!/usr/bin/python
+"""Restart only this menu and verify its compositor surface type."""
+import json
+import hashlib
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+base = Path(__file__).resolve().parent.parent
+menu = base / 'main.py'
+expected_version = hashlib.sha256(menu.read_bytes()).hexdigest()[:12]
+print(f'Starting {menu} · version {expected_version}', flush=True)
+if not (base / 'state/enabled').exists():
+    sys.exit('The launcher is disabled. Run bin/switch on first.')
+if not os.environ.get('XDG_RUNTIME_DIR'):
+    sys.exit('XDG_RUNTIME_DIR is unset. Run inside Hyprland.')
+# Verify the new code before touching the running launcher.
+if subprocess.run([sys.executable, '-B', str(menu), '--check']).returncode:
+    sys.exit('Preflight failed. The existing launcher was left running.')
+
+def query(what):
+    result = subprocess.run(['hyprctl', '-j', what], capture_output=True, text=True, timeout=5)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    return json.loads(result.stdout)
+try:
+    query('layers')
+except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+    sys.exit(f'Cannot access Hyprland: {error}\nRun this command in a Hyprland terminal.')
+
+# Match the actual script argument, never arbitrary text in a shell command.
+guard = Path(os.environ['XDG_RUNTIME_DIR']) / 'caelestia-app-grid/instance.lock'
+
+def owns_grid_lock(proc):
+    # GTK may change argv. Match only the current user's Python holding our lock.
+    if not guard.exists() or not (proc / 'exe').resolve().name.startswith('python'):
+        return False
+    for fd in (proc / 'fd').iterdir():
+        try:
+            if fd.samefile(guard) and 'FLOCK  ADVISORY  WRITE' in (proc/'fdinfo'/fd.name).read_text():
+                return True
+        except OSError:
+            continue
+    return False
+
+stopped = []
+for proc in Path('/proc').glob('[0-9]*'):
+    try:
+        if proc.stat().st_uid != os.getuid(): continue
+        args = [os.fsdecode(a) for a in (proc/'cmdline').read_bytes().split(b'\0') if a]
+        if not args: continue
+        executable = Path(args[0]).name
+        candidate = args[0]
+        if executable.startswith('python'):
+            candidate = next((arg for arg in args[1:] if not arg.startswith('-')), '')
+            if not candidate or '-c' in args or '-m' in args:
+                continue
+        path = Path(candidate)
+        if not path.is_absolute(): path = (proc/'cwd').resolve() / path
+        legacy = base.parent / 'app-grid'
+        candidates = {menu, base / 'menu.py', base / 'src/menu.py'}
+        if not legacy.exists():
+            candidates.update(legacy / name for name in ('main.py', 'menu.py', 'src/menu.py'))
+        if path.resolve() in candidates or owns_grid_lock(proc):
+            os.kill(int(proc.name), signal.SIGTERM)
+            stopped.append(proc)
+    except (OSError, ValueError): pass
+
+def still_running(proc):
+    try:
+        return bool((proc / 'cmdline').read_bytes())
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+
+deadline = time.monotonic() + 5
+while any(still_running(p) for p in stopped):
+    if time.monotonic() >= deadline:
+        sys.exit('The previous launcher process did not exit within 5 seconds.')
+    time.sleep(0.1)
+subprocess.run(['hyprctl', 'reload'], check=True)
+logpath = Path.home()/'.local/state/caelestia-app-grid/widget.log'
+logpath.parent.mkdir(parents=True, exist_ok=True)
+with logpath.open('w') as log:
+    process = subprocess.Popen(['/usr/bin/python', str(menu)], stdout=log, stderr=subprocess.STDOUT,
+                     start_new_session=True, env=dict(os.environ, GDK_BACKEND='wayland'))
+def has_widget(value):
+    if isinstance(value, dict):
+        return value.get('namespace') == 'caelestia-app-grid' or any(has_widget(v) for v in value.values())
+    if isinstance(value, list): return any(has_widget(v) for v in value)
+    return False
+for _ in range(30):
+    time.sleep(0.2)
+    if process.poll() is not None:
+        print(logpath.read_text())
+        if process.returncode == 0:
+            sys.exit('The previous process handled the request. The new version did not load.')
+        sys.exit(f'Launcher exited with code {process.returncode}. Log: {logpath}')
+    ready = f'APP_GRID_READY version={expected_version} pid={process.pid} ' in logpath.read_text()
+    if ready and has_widget(query('layers')):
+        clients = query('clients')
+        bad = [c for c in clients if c.get('class') in ('local.caelestia.AppGrid', 'local.caelestia.AppGrid.Widget') or c.get('title') == 'Apps• Caelestia']
+        if bad: sys.exit(f'Found both a layer widget and a regular launcher window. Log: {logpath}')
+        print(f'OK: version {expected_version} is running as a Hyprland layer (PID {process.pid}).')
+        print(f'Log: {logpath}')
+        break
+else:
+    print(logpath.read_text())
+    sys.exit(f'The widget did not appear in Hyprland layers. Log: {logpath}')
